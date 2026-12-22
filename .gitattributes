@@ -1,0 +1,2 @@
+# Registry records are signed over their exact LF bytes.
+* text=auto eol=lf
