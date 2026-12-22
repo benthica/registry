@@ -18,4 +18,4 @@ jobs:
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
       - name: Verify signed registry records
-        run: yant registry verify --registry . --require-signature
+        run: yant registry verify --registry . --require-signature --check-sources

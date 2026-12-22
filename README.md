@@ -79,7 +79,7 @@ schema, name/version consistency, 40-hex `rev`, the checksum against the pinned
 commit, and every signature with:
 
 ```sh
-yant registry verify --registry . --require-signature
+yant registry verify --registry . --require-signature --check-sources
 ```
 
 ## Immutability and yanking
