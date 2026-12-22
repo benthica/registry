@@ -102,6 +102,8 @@ both the index record checksum and the lockfile checksum before acceptance.
 ## Packages
 
 - `kala` `0.2.0` — deterministic linear/XOR/edge MLP models, training, and
-  ML-DSA-65 checkpoint signing helpers. Library entry: `lib.yant`.
+  ML-DSA-65 checkpoint signing helpers. The record pins `src/main.yant`, which
+  imports the library modules (`kala`, `edge_mlp`).
 - `sonar` `0.2.0` — PQC-sealed Swimmer dialect: pulse encoding/decoding, the
-  acoustic ratchet, and X-Wing/ML-DSA-65 channels. Library entry: `lib.yant`.
+  acoustic ratchet, and X-Wing/ML-DSA-65 channels. The record pins
+  `src/main.yant`, which imports `dialect`, `channel`, and `ratchet`.
