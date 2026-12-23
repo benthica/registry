@@ -1,7 +1,7 @@
 schema = 2
 name = "shoal"
 version = "0.2.0"
-git = "https://github.com/__ORG_ISURUSNA__/shoal.git"
+git = "https://github.com/benthica/shoal.git"
 rev = "5001bffcdfe5b23368ef5fb0ee8d89825c649e80"
 entry = "src/main.isr"
 checksum = "sha256:a4cd647d88b1bf8aecb7d2fbb98b68d789775152a72d808b09a3d979f3b5a8e9"
