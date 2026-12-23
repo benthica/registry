@@ -49,10 +49,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build Yant compiler from benthica/yant
+      - name: Build Isurus compiler from benthica/isurus
         run: |
-          git clone --depth 1 https://github.com/benthica/yant.git /tmp/yant
-          cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
-          echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
+          git clone --depth 1 https://github.com/benthica/isurus.git /tmp/isurus
+          cargo build --manifest-path /tmp/isurus/Cargo.toml --release --locked
+          echo "/tmp/isurus/target/release" >> "$GITHUB_PATH"
       - name: Verify ML-DSA-65 signatures and pinned source checksums
-        run: yant registry verify --registry . --require-signature --check-sources
+        run: isurus registry verify --registry . --require-signature --check-sources
