@@ -1,9 +1,9 @@
 schema = 2
 name = "sonar"
 version = "0.2.0"
-git = "https://github.com/yantna/sonar.git"
+git = "https://github.com/__ORG_ISURUSNA__/sonar.git"
 rev = "0abe273fb13bb2b47940648a7a3ea80202b5324f"
-entry = "src/main.yant"
+entry = "src/main.isr"
 checksum = "sha256:631e68b7bab9c11bd7e58e6bf8370ea1ac4957f9817df4dac2f1b52790927a48"
 
 [dependencies]
