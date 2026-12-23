@@ -452,10 +452,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         action="store_true",
         help="Allow any HTTPS git remote ending in .git (disables GitHub org allowlist)",
     )
-    parser.add_argument(
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
         "--warn-missing-provenance",
         action="store_true",
         help="Emit warnings instead of errors for missing capabilities/uses or proved=true metadata (legacy schema-2 transition mode)",
+    )
+    mode_group.add_argument(
+        "--strict",
+        action="store_true",
+        help="Explicitly enforce strict provenance mode (default): fail if capabilities/uses or proved=true metadata is missing",
     )
     parser.add_argument(
         "--json",

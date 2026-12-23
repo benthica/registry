@@ -79,5 +79,33 @@ Revocation never edits `<version>.toml`. Instead, publish a signed sibling file 
 1. **Immutability gate** (`policy-audit` job): Rejects any PR that modifies (`M`), deletes (`D`), renames (`R`), or changes file type (`T`) of an existing `packages/**/*.toml`.
 2. **Zero-dependency validator** (`scripts/verify_registry.py`): Runs in seconds on Python 3.11+ before compiling Rust toolchains.
    - **Transition mode** (`--warn-missing-provenance`): Hard-fails on invalid layout, SemVer, git URL, commit SHA, entry path, checksum, dependencies, and ML-DSA-65 signature formatting; warns on legacy `schema = 2` records (`shoal/0.2.0.toml`, `sonar/0.2.0.toml`) that predate `capabilities` / `proved`.
-   - **Strict mode** (default, no flag): Hard-fails if `capabilities`/`uses` or `proved = true` is missing.
-3. **Cryptographic & tree verification** (`verify-records` job): Builds `benthica/yant` (`--locked`) and runs `yant registry verify --registry . --require-signature --check-sources`.
+   - **Strict mode** (`--strict`, or default with no flag): Hard-fails if `capabilities`/`uses` or `proved = true` is missing.
+3. **Cryptographic & tree verification** (`verify-records` job): Builds `benthica/isurus` (`--locked`) and runs `isurus registry verify --registry . --require-signature --check-sources`. *(Note: `.github/workflows/validate.yml` still contains a legacy `benthica/yant` reference pending workflow migration.)*
+
+---
+
+## 6. Transition Checklist: `--warn-missing-provenance` → `--strict`
+
+Existing published records (`packages/shoal/0.2.0.toml`, `packages/sonar/0.2.0.toml`) are **immutable** and MUST NOT be edited in place (doing so breaks ML-DSA-65 verification over the bytes preceding `[signature]` and fails the PR immutability gate).
+
+### Current Audit Baseline
+- `packages/shoal/0.2.0.toml`: `schema = 2`, missing `capabilities`/`uses` and `proved = true` (passes with warnings under `--warn-missing-provenance`, fails under `--strict`). Note: upstream `benthica/shoal` `isurus.toml` declares `allow = ["IO", "Clock", "Crypto.Rng"]` and `deny = ["Net.Http", "Net.Https", "Proc", "FFI", "FS.Write"]`.
+- `packages/sonar/0.2.0.toml`: `schema = 2`, missing `capabilities`/`uses` and `proved = true` (passes with warnings under `--warn-missing-provenance`, fails under `--strict`). Note: upstream `benthica/sonar` `isurus.toml` declares `deny = ["Proc", "FS.Write", "Net.Http", "Net.Https", "FFI"]`.
+- Note on pinned revisions: the `0.2.0.toml` records reference pre-rebrand commit SHAs (`shoal`: `5001bffcdfe5b23368ef5fb0ee8d89825c649e80`, `sonar`: `0abe273fb13bb2b47940648a7a3ea80202b5324f`), whereas the upstream tags point to `v0.2.0` (`shoal`: `142fdf6efdfeeb080ed68469e89cd0aac3eeb2f2`, `sonar`: `80fcd92fc6ff9b873edb29b60634fab25ab52555`). Re-publishing must happen as new SemVer releases rather than mutating `0.2.0.toml`.
+
+### Step-by-Step Transition Checklist
+1. **Cut provenance-complete releases** for `shoal` and `sonar` (e.g., `0.3.0`) in their upstream repositories with explicit capability declarations and passing formal proof/contract checks.
+2. **Publish signed records with `isurus publish`** using a real maintainer `ML-DSA-65` signing key (`~/.isr/keys/mldsa65.key`), including:
+   - `capabilities = [...]` (or `[capabilities] uses = [...]` / `pure = true`), using scoped `FFI("<library>")` where applicable;
+   - `proved = true` (or `[provenance]` with `proved = true`, `builder`, `reproducible`, and `source_sha256`).
+3. **Decide policy for legacy `0.2.0.toml` records:**
+   - Either add signed `.yank` revocation records (`packages/shoal/0.2.0.yank`, `packages/sonar/0.2.0.yank`) once downstream lockfiles migrate, **or**
+   - Allowlist immutable legacy records explicitly in the validator by exact SHA-256 / path if historical `0.2.0` records must remain unyanked while enforcing strict mode on all new releases.
+4. **Update CI workflow (`.github/workflows/validate.yml`):**
+   - Replace `--warn-missing-provenance` with `--strict` in the `policy-audit` job.
+   - Update `verify-records` from `benthica/yant` / `yant` to `benthica/isurus` / `isurus`.
+5. **Run full verification before flipping the default gate:**
+   - `python3 -m unittest discover -s tests -v`
+   - `python3 scripts/verify_registry.py --registry . --strict`
+   - `isurus registry verify --registry . --require-signature --check-sources`
+
