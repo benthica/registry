@@ -12,9 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build Yant compiler from yantna/yant
+      - name: Build Yant compiler from benthica/yant
         run: |
-          git clone --depth 1 https://github.com/yantna/yant.git /tmp/yant
+          git clone --depth 1 https://github.com/benthica/yant.git /tmp/yant
           cargo build --manifest-path /tmp/yant/Cargo.toml --release --locked
           echo "/tmp/yant/target/release" >> "$GITHUB_PATH"
       - name: Verify signed registry records
