@@ -47,7 +47,7 @@ MLDSA65_SIG_HEX_LEN = 3309 * 2  # 6618
 KNOWN_BASE_CAPS = {"IO", "FS", "Net", "Env", "Clock", "Rand", "FFI", "Spawn", "Unsafe", "Crypto"}
 PRIVILEGED_CAPS = {"IO", "FS", "Net", "FFI"}
 SCOPED_CAP_RE = re.compile(r'^([A-Za-z][A-Za-z0-9_]*)\("([^"]+)"\)$')
-BARE_CAP_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_]*)$")
+BARE_CAP_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*)$")
 
 
 @dataclass
