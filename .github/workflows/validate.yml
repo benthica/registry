@@ -3,8 +3,13 @@ name: Validate registry
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
   pull_request:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -17,6 +22,7 @@ jobs:
   policy-audit:
     name: Zero-dependency policy & provenance audit
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,22 +43,19 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run strict registry policy validator
-        # During the v0.2 -> v0.3 transition window, pass --warn-missing-provenance
-        # until existing schema-2 records are superseded by capability+proved releases.
-        # Remove the flag once all active latest records include capabilities/uses and proved=true.
         run: python3 scripts/verify_registry.py --registry . --warn-missing-provenance
+      - name: Run registry validator unit tests
+        run: python3 -m unittest discover -s tests -v
 
   verify-records:
     name: Cryptographic signature & source-tree verification
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: policy-audit
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Build Isurus compiler from benthica/isurus
-        run: |
-          git clone --depth 1 https://github.com/benthica/isurus.git /tmp/isurus
-          cargo build --manifest-path /tmp/isurus/Cargo.toml --release --locked
-          echo "/tmp/isurus/target/release" >> "$GITHUB_PATH"
+      - uses: benthica/setup-isurus@main
+        with:
+          version: latest
       - name: Verify ML-DSA-65 signatures and pinned source checksums
         run: isurus registry verify --registry . --require-signature --check-sources
