@@ -94,7 +94,7 @@ Existing published records (`packages/shoal/0.2.0.toml`, `packages/sonar/0.2.0.t
 - Note on pinned revisions: the `0.2.0.toml` records reference pre-rebrand commit SHAs (`shoal`: `5001bffcdfe5b23368ef5fb0ee8d89825c649e80`, `sonar`: `0abe273fb13bb2b47940648a7a3ea80202b5324f`), whereas the upstream tags point to `v0.2.0` (`shoal`: `142fdf6efdfeeb080ed68469e89cd0aac3eeb2f2`, `sonar`: `80fcd92fc6ff9b873edb29b60634fab25ab52555`). Re-publishing must happen as new SemVer releases rather than mutating `0.2.0.toml`.
 
 ### Step-by-Step Transition Checklist
-1. **Cut provenance-complete releases** for `shoal` and `sonar` (e.g., `0.3.0`) in their upstream repositories with explicit capability declarations and passing formal proof/contract checks.
+1. **Verify provenance-complete `0.3.0` releases** for `shoal` and `sonar` (published alongside legacy `0.2.0` records) with explicit capability declarations and passing formal proof/contract checks.
 2. **Publish signed records with `isurus publish`** using a real maintainer `ML-DSA-65` signing key (`~/.isr/keys/mldsa65.key`), including:
    - `capabilities = [...]` (or `[capabilities] uses = [...]` / `pure = true`), using scoped `FFI("<library>")` where applicable;
    - `proved = true` (or `[provenance]` with `proved = true`, `builder`, `reproducible`, and `source_sha256`).
@@ -103,7 +103,7 @@ Existing published records (`packages/shoal/0.2.0.toml`, `packages/sonar/0.2.0.t
    - Allowlist immutable legacy records explicitly in the validator by exact SHA-256 / path if historical `0.2.0` records must remain unyanked while enforcing strict mode on all new releases.
 4. **Update CI workflow (`.github/workflows/validate.yml`):**
    - Replace `--warn-missing-provenance` with `--strict` in the `policy-audit` job.
-   5. **Run full verification before flipping the default gate:**
+5. **Run full verification before flipping the default gate:**
    - `python3 -m unittest discover -s tests -v`
    - `python3 scripts/verify_registry.py --registry . --strict`
    - `isurus registry verify --registry . --require-signature --check-sources`

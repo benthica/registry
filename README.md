@@ -103,21 +103,28 @@ configured to use one as the active registry via `ISURUS_REGISTRY`. Resolution,
 fetch, and offline `isurus fetch`/`isurus lock --check` verify every tree against
 both the index record checksum and the lockfile checksum before acceptance.
 
-## Packages
+## Packages (39 distinct packages / 41 immutable records)
 
-- `shoal` `0.3.0` — deterministic linear/XOR/edge MLP models, training, and
+### Ecosystem & Application Packages (`benthica/*`)
+
+- `amber` `0.2.0` — deterministic time-travel replay & tamper-evident BLAKE2b-256 / ML-DSA-65 audit ledger engine.
+- `glassbox` `1.0.0` — single-binary AI agent & MCP capability firewall with honey deception.
+- `mycelium` `0.1.0` — zero-trust capability-market AI agent swarm with linear `TaskToken` handoffs.
+- `shoal` `0.3.0` (legacy `0.2.0` retained) — deterministic linear/XOR/edge MLP models, training, and
   ML-DSA-65 checkpoint signing helpers. The record pins `src/main.isr`, which
   imports the library modules (`shoal`, `edge_mlp`).
-- `sonar` `0.3.0` — PQC-sealed Swimmer dialect: pulse encoding/decoding, the
+- `sonar` `0.3.0` (legacy `0.2.0` retained) — PQC-sealed Swimmer dialect: pulse encoding/decoding, the
   acoustic ratchet, and X-Wing/ML-DSA-65 channels. The record pins
   `src/main.isr`, which imports `dialect`, `channel`, and `ratchet`.
+- `terrarium` `0.1.0` — living ecosystem & micro-economy arena with compile-time linear energy conservation.
+- `veil` `0.1.0` — zero-oracle secrets & lease broker with `secret[str]` zeroization.
 
 ### Core Stable Packages (`benthica/isurus` — `0.1.0`, `schema = 2`, ML-DSA-65 signed)
 
 - **HTTP & Web**: `http_client`, `http_router`, `http_guard`, `http_problem`, `rate_limit`, `health_probe`, `url_query`
-- **Auth & Security**: `jwt_policy`, `auth_claims`
+- **Auth & Security**: `jwt_policy`, `auth_claims`, `isurus_oauth2_oidc`
 - **CLI & Config**: `cli_args`, `env_config`, `feature_flags`
-- **SQL & Database**: `sql_builder` (Postgres + SQLite), `sql_guard`, `db_pool`, `db_tx`, `db_migrate`
-- **Observability & Logging**: `structured_log`, `otel_trace`, `obs_log`
-- **Resilience & Protocols**: `circuit_breaker`, `retry_budget`, `jsonrpc`
+- **SQL & Database**: `sql_builder` (Postgres + SQLite), `sql_guard`, `db_pool`, `db_tx`, `db_migrate`, `isurus_sql_query`, `isurus_sql_migrate`
+- **Observability & Logging**: `structured_log`, `otel_trace`, `obs_log`, `isurus_otel_otlp`
+- **Resilience & Protocols**: `circuit_breaker`, `retry_budget`, `jsonrpc`, `isurus_grpc`, `isurus_protobuf`
 - **Formats & Tools**: `yaml`, `md`, `diff`
