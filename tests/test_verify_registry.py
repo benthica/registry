@@ -140,6 +140,29 @@ class VerifyRegistryTests(unittest.TestCase):
         res = run_validator("--registry", str(REPO_ROOT), "--strict", "--warn-missing-provenance")
         self.assertEqual(res.returncode, 2)
 
+    def test_strict_allows_only_exact_legacy_path_and_sha256(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dst = root / "packages" / "shoal" / "0.2.0.toml"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            original = (REPO_ROOT / "packages" / "shoal" / "0.2.0.toml").read_bytes()
+            dst.write_bytes(original)
+
+            ok_res = run_validator("--registry", str(root), "--strict", "--json")
+            self.assertEqual(ok_res.returncode, 0, msg=ok_res.stdout + ok_res.stderr)
+            ok_codes = {f["code"] for p in json.loads(ok_res.stdout)["packages"] for f in p["findings"]}
+            self.assertIn("W_LEGACY_ALLOWLISTED", ok_codes)
+
+            dst.write_bytes(original + b"\n")
+            tampered_res = run_validator("--registry", str(root), "--strict", "--json")
+            self.assertEqual(tampered_res.returncode, 1)
+            tampered_codes = {
+                f["code"] for p in json.loads(tampered_res.stdout)["packages"] for f in p["findings"]
+            }
+            self.assertNotIn("W_LEGACY_ALLOWLISTED", tampered_codes)
+            self.assertIn("E_CAP_MISSING", tampered_codes)
+            self.assertIn("E_PROV_MISSING", tampered_codes)
+
     def test_live_registry_modes(self) -> None:
         warn_res = run_validator("--registry", str(REPO_ROOT), "--warn-missing-provenance")
         self.assertEqual(warn_res.returncode, 0, msg=warn_res.stdout + warn_res.stderr)

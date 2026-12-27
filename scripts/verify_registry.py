@@ -20,6 +20,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -48,6 +49,14 @@ KNOWN_BASE_CAPS = {"IO", "FS", "Net", "Env", "Clock", "Rand", "FFI", "Spawn", "U
 PRIVILEGED_CAPS = {"IO", "FS", "Net", "FFI"}
 SCOPED_CAP_RE = re.compile(r'^([A-Za-z][A-Za-z0-9_]*)\("([^"]+)"\)$')
 BARE_CAP_RE = re.compile(r"^([A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*)$")
+
+# Immutable legacy records published before Track 2 provenance/capability fields.
+# Exact POSIX relative path -> lowercase SHA-256 hex digest of raw manifest bytes.
+# Modifying any byte exits this allowlist and triggers strict errors.
+LEGACY_PROVENANCE_ALLOWLIST: dict[str, str] = {
+    "packages/shoal/0.2.0.toml": "0f8159b8c4e3e28de6546d9b81626143dcf11b78336f145aed6985bd3264d3b5",
+    "packages/sonar/0.2.0.toml": "ae6aa30dd0903e1d9b77d6d782fdc67a8383a457ecfe2c6f239cf5cd18f39c60",
+}
 
 
 @dataclass
@@ -304,7 +313,7 @@ def validate_manifest(
     allow_any_https: bool,
     warn_missing_provenance: bool,
 ) -> PackageReport:
-    rel = str(manifest_path.relative_to(registry_root))
+    rel = manifest_path.relative_to(registry_root).as_posix()
     parts = manifest_path.relative_to(registry_root / "packages").parts
     expected_name = parts[0] if len(parts) == 2 else ""
     expected_version = manifest_path.stem if len(parts) == 2 else ""
@@ -426,8 +435,17 @@ def validate_manifest(
         report.warn("W_YANKED", f"sibling revocation record present: {yank_path.name}")
 
     # Track 2 strict policy checks
-    validate_capabilities(data, report, warn_missing=warn_missing_provenance)
-    validate_provenance(data, report, warn_missing=warn_missing_provenance)
+    manifest_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    allowlisted_sha256 = LEGACY_PROVENANCE_ALLOWLIST.get(rel)
+    is_legacy_allowlisted = allowlisted_sha256 is not None and manifest_sha256 == allowlisted_sha256
+    if is_legacy_allowlisted:
+        report.warn(
+            "W_LEGACY_ALLOWLISTED",
+            f"immutable legacy record matched SHA-256 allowlist ({manifest_sha256})",
+        )
+    effective_warn_missing = warn_missing_provenance or is_legacy_allowlisted
+    validate_capabilities(data, report, warn_missing=effective_warn_missing)
+    validate_provenance(data, report, warn_missing=effective_warn_missing)
 
     return report
 
