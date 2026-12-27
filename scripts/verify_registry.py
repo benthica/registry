@@ -197,25 +197,38 @@ def validate_capabilities(
         m_scoped = SCOPED_CAP_RE.match(cap)
         m_bare = BARE_CAP_RE.match(cap)
         if m_scoped:
-            base, scope = m_scoped.group(1), m_scoped.group(2)
-            if base == "FFI":
-                report.ffi_scopes.append(scope)
-            parsed_caps.append(cap)
-            seen_bases.add(base)
-        elif m_bare:
-            base = m_bare.group(1)
-            if base == "FFI":
+            full_base, scope = m_scoped.group(1), m_scoped.group(2).strip()
+            root = full_base.split(".", 1)[0]
+            if not scope:
                 report.error(
-                    "E_FFI_UNSCOPED",
-                    "unscoped 'FFI' capability is forbidden; use scoped form FFI(\"<library>\")",
+                    "E_CAP_INVALID",
+                    f"empty scope in capability {cap!r} in {cap_source}",
                 )
-            elif base not in KNOWN_BASE_CAPS:
+                continue
+            if root == "FFI":
+                report.ffi_scopes.append(scope)
+            elif root not in KNOWN_BASE_CAPS:
                 report.warn(
                     "W_CAP_UNKNOWN",
-                    f"unknown capability '{base}' in {cap_source}",
+                    f"unknown capability '{full_base}' in {cap_source}",
                 )
             parsed_caps.append(cap)
-            seen_bases.add(base)
+            seen_bases.add(root)
+        elif m_bare:
+            full_base = m_bare.group(1)
+            root = full_base.split(".", 1)[0]
+            if root == "FFI":
+                report.error(
+                    "E_FFI_UNSCOPED",
+                    f"unscoped FFI capability '{full_base}' is forbidden; use scoped form FFI(\"<library>\")",
+                )
+            elif root not in KNOWN_BASE_CAPS:
+                report.warn(
+                    "W_CAP_UNKNOWN",
+                    f"unknown capability '{full_base}' in {cap_source}",
+                )
+            parsed_caps.append(cap)
+            seen_bases.add(root)
         else:
             report.error(
                 "E_CAP_INVALID",
@@ -236,7 +249,13 @@ def validate_capabilities(
         if isinstance(observed, list):
             declared_set = set(parsed_caps)
             for obs in observed:
-                if obs not in declared_set:
+                if not isinstance(obs, str) or not obs.strip():
+                    report.error(
+                        "E_CAP_INVALID",
+                        f"invalid non-string entry {obs!r} in [audit].observed_capabilities",
+                    )
+                    continue
+                if obs.strip() not in declared_set:
                     report.error(
                         "E_CAP_UNDECLARED",
                         f"undeclared capability '{obs}' observed in [audit].observed_capabilities",
@@ -298,13 +317,48 @@ def validate_provenance(
         if repro is not None and not isinstance(repro, bool):
             report.error("E_PROV_REPRO", "[provenance].reproducible must be a boolean")
         source_digest = prov.get("source_sha256")
-        if source_digest is not None and (
-            not isinstance(source_digest, str) or not SHA256_RE.match(source_digest)
-        ):
+        if source_digest is not None:
+            if not isinstance(source_digest, str) or not SHA256_RE.match(source_digest):
+                report.error(
+                    "E_PROV_DIGEST",
+                    "[provenance].source_sha256 must match sha256:<64 lowercase hex>",
+                )
+            elif isinstance(data.get("checksum"), str) and source_digest != data["checksum"]:
+                report.error(
+                    "E_PROV_MISMATCH",
+                    f"[provenance].source_sha256 ({source_digest}) does not match top-level checksum ({data['checksum']})",
+                )
+        prov_git = prov.get("git")
+        if prov_git is not None and isinstance(data.get("git"), str) and prov_git != data["git"]:
             report.error(
-                "E_PROV_DIGEST",
-                "[provenance].source_sha256 must match sha256:<64 lowercase hex>",
+                "E_PROV_MISMATCH",
+                f"[provenance].git ({prov_git!r}) does not match top-level git ({data['git']!r})",
             )
+        prov_rev = prov.get("rev")
+        if prov_rev is not None and isinstance(data.get("rev"), str) and prov_rev != data["rev"]:
+            report.error(
+                "E_PROV_MISMATCH",
+                f"[provenance].rev ({prov_rev!r}) does not match top-level rev ({data['rev']!r})",
+            )
+
+
+def validate_signature_position(raw_text: str, report: PackageReport) -> None:
+    """Ensure [signature] is the final TOML table so no unsigned trailing sections exist."""
+    sig_seen = False
+    for line in raw_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("[") and stripped.endswith("]"):
+            header = stripped[1:-1].strip()
+            if header == "signature":
+                sig_seen = True
+            elif sig_seen:
+                report.error(
+                    "E_SIG_NOT_LAST",
+                    f"TOML section [{header}] appears after [signature] and is outside signed payload",
+                )
+                return
 
 
 def validate_manifest(
@@ -428,6 +482,8 @@ def validate_manifest(
                 "E_SIG_BYTES",
                 f"[signature].sig must be {MLDSA65_SIG_HEX_LEN} lowercase hex chars (got {actual})",
             )
+
+        validate_signature_position(raw_text, report)
 
     # Check for sibling .yank revocation record
     yank_path = manifest_path.with_suffix(".yank")
@@ -621,6 +677,31 @@ def main(argv: list[str] | None = None) -> int:
             "error_count": error_count,
             "warning_count": warn_count,
             "ok": error_count == 0,
+            "summary": {
+                "clean_count": sum(1 for r in reports if not r.findings),
+                "warn_only_count": sum(
+                    1
+                    for r in reports
+                    if r.findings and all(f.severity != "ERROR" for f in r.findings)
+                ),
+                "failed_count": sum(
+                    1 for r in reports if any(f.severity == "ERROR" for f in r.findings)
+                ),
+                "capabilities_declared_count": sum(
+                    1
+                    for r in reports
+                    if not any(f.code in ("E_CAP_MISSING", "W_CAP_MISSING") for f in r.findings)
+                ),
+                "proved_count": sum(1 for r in reports if r.proved is True),
+                "legacy_allowlisted_count": sum(
+                    1 for r in reports if any(f.code == "W_LEGACY_ALLOWLISTED" for f in r.findings)
+                ),
+                "privileged_count": sum(
+                    1 for r in reports if any(f.code == "W_CAP_PRIVILEGED" for f in r.findings)
+                ),
+                "yanked_count": sum(1 for r in reports if r.yanked),
+                "strict_ready": error_count == 0 and not args.warn_missing_provenance,
+            },
             "packages": [
                 {
                     "path": r.path,
