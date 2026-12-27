@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/brand/banner.jpg" width="100%" alt="Registry banner">
+</p>
+
 # Isurus Package Registry
 
 The central, Git-backed index for Isurus packages. The registry is an index, not
