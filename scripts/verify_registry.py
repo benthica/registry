@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import json
 import re
+import os
 import sys
 import tomllib
 from dataclasses import dataclass, field
@@ -489,6 +490,100 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+
+def _is_rich_stdout() -> bool:
+    mode = os.environ.get("ISURUS_DISPLAY", "").strip().lower()
+    if mode == "rich":
+        return True
+    if mode == "plain":
+        return False
+    return sys.stdout.isatty() and os.environ.get("TERM", "") != "dumb"
+
+
+def _paint(tone: str, text: str, use_color: bool, theme: str) -> str:
+    if not use_color:
+        return text
+    if theme in ("mono", "monochrome"):
+        codes = {"muted": "2", "brand": "1", "bold": "1", "error": "1"}
+        code = codes.get(tone)
+        return f"\x1b[{code}m{text}\x1b[0m" if code else text
+    if theme in ("black-ocean", "blackocean", "abyss", "dark"):
+        codes = {
+            "brand": "1;38;2;103;232;249",
+            "accent": "1;38;2;2;132;199",
+            "ok": "1;38;2;16;185;129",
+            "warn": "1;38;2;245;158;11",
+            "error": "1;38;2;239;68;68",
+            "muted": "38;2;100;116;139",
+            "bold": "1;38;2;226;232;240",
+        }
+    else:
+        codes = {
+            "brand": "1;36",
+            "accent": "1;34",
+            "ok": "1;32",
+            "warn": "1;33",
+            "error": "1;31",
+            "muted": "2",
+            "bold": "1;37",
+        }
+    code = codes.get(tone)
+    return f"\x1b[{code}m{text}\x1b[0m" if code else text
+
+
+def render_rich_audit(registry_root: Path, mode: str, reports: list, error_count: int, warn_count: int) -> str:
+    use_color = not bool(os.environ.get("NO_COLOR"))
+    theme = os.environ.get("ISURUS_THEME", "ocean").strip().lower()
+    use_unicode = not bool(os.environ.get("ISURUS_ASCII"))
+    rule = ("─" if use_unicode else "-") * 72
+    fill_ch, empty_ch = ("█", "░") if use_unicode else ("#", "-")
+
+    lines = [
+        f"{_paint('brand', 'Isurus Registry Audit', use_color, theme)} "
+        f"{_paint('muted', f'(mode={mode}, packages={len(reports)})', use_color, theme)}",
+        _paint("muted", rule, use_color, theme),
+        f"  {_paint('muted', 'STATUS'.ljust(10), use_color, theme)}  "
+        f"{_paint('muted', 'PACKAGE'.ljust(28), use_color, theme)}  "
+        f"{_paint('muted', 'VERSION'.ljust(10), use_color, theme)}  "
+        f"{_paint('muted', 'SCHEMA', use_color, theme)}",
+    ]
+    passed = 0
+    for r in reports:
+        errs = sum(1 for f in r.findings if f.severity == "ERROR")
+        warns = sum(1 for f in r.findings if f.severity == "WARN")
+        if errs:
+            badge, tone = "[FAIL]", "error"
+        elif warns:
+            passed += 1
+            badge, tone = "[WARN]", "warn"
+        else:
+            passed += 1
+            badge, tone = "[PASS]", "ok"
+        lines.append(
+            f"  {_paint(tone, f'{badge:<10}', use_color, theme)}  "
+            f"{_paint('bold', f'{r.name:<28}', use_color, theme)}  "
+            f"{_paint('accent', f'{r.version:<10}', use_color, theme)}  "
+            f"{r.schema}"
+        )
+        for f in r.findings:
+            ftone = "error" if f.severity == "ERROR" else "warn"
+            lines.append(
+                f"      {_paint(ftone, f'[{f.severity}]', use_color, theme)} {f.code}: {f.message}"
+            )
+    lines.append(_paint("muted", rule, use_color, theme))
+    total = len(reports)
+    bar_w = 24
+    filled = (passed * bar_w // total) if total else 0
+    pct = (passed * 100 // total) if total else 100
+    bar = f"{fill_ch * filled}{empty_ch * (bar_w - filled)}"
+    sum_tone = "error" if error_count else ("warn" if warn_count else "ok")
+    lines.append(
+        f"  [{_paint(sum_tone, bar, use_color, theme)}] {passed}/{total} passed ({pct}%)  "
+        f"{_paint('muted', f'{error_count} error(s), {warn_count} warning(s)', use_color, theme)}"
+    )
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
     registry_root = Path(args.registry).resolve()
@@ -547,15 +642,18 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2))
     else:
         mode = "transition" if args.warn_missing_provenance else "strict"
-        print(f"REGISTRY AUDIT: {registry_root} (mode={mode}, packages={len(reports)})")
-        for r in reports:
-            errs = sum(1 for f in r.findings if f.severity == "ERROR")
-            warns = sum(1 for f in r.findings if f.severity == "WARN")
-            status = "FAIL" if errs else ("PASS-WITH-WARNINGS" if warns else "PASS")
-            print(f"  [{status}] {r.path} (name={r.name}, version={r.version}, schema={r.schema})")
-            for f in r.findings:
-                print(f"    - [{f.severity}] {f.code}: {f.message}")
-        print(f"SUMMARY: {len(reports)} package(s), {error_count} error(s), {warn_count} warning(s)")
+        if _is_rich_stdout():
+            print(render_rich_audit(registry_root, mode, reports, error_count, warn_count))
+        else:
+            print(f"REGISTRY AUDIT: {registry_root} (mode={mode}, packages={len(reports)})")
+            for r in reports:
+                errs = sum(1 for f in r.findings if f.severity == "ERROR")
+                warns = sum(1 for f in r.findings if f.severity == "WARN")
+                status = "FAIL" if errs else ("PASS-WITH-WARNINGS" if warns else "PASS")
+                print(f"  [{status}] {r.path} (name={r.name}, version={r.version}, schema={r.schema})")
+                for f in r.findings:
+                    print(f"    - [{f.severity}] {f.code}: {f.message}")
+            print(f"SUMMARY: {len(reports)} package(s), {error_count} error(s), {warn_count} warning(s)")
 
     return 1 if error_count > 0 else 0
 
