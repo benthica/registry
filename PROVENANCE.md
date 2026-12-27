@@ -80,7 +80,7 @@ Revocation never edits `<version>.toml`. Instead, publish a signed sibling file 
 2. **Zero-dependency validator** (`scripts/verify_registry.py`): Runs in seconds on Python 3.11+ before compiling Rust toolchains.
    - **Transition mode** (`--warn-missing-provenance`): Hard-fails on invalid layout, SemVer, git URL, commit SHA, entry path, checksum, dependencies, and ML-DSA-65 signature formatting; warns on legacy `schema = 2` records (`shoal/0.2.0.toml`, `sonar/0.2.0.toml`) that predate `capabilities` / `proved`.
    - **Strict mode** (`--strict`, or default with no flag): Hard-fails if `capabilities`/`uses` or `proved = true` is missing.
-3. **Cryptographic & tree verification** (`verify-records` job): Builds `benthica/isurus` (`--locked`) and runs `isurus registry verify --registry . --require-signature --check-sources`. *(Note: `.github/workflows/validate.yml` still contains a legacy `benthica/yant` reference pending workflow migration.)*
+3. **Cryptographic & tree verification** (`verify-records` job): Builds `benthica/isurus` (`--locked`) and runs `isurus registry verify --registry . --require-signature --check-sources`.
 
 ---
 
@@ -103,8 +103,7 @@ Existing published records (`packages/shoal/0.2.0.toml`, `packages/sonar/0.2.0.t
    - Allowlist immutable legacy records explicitly in the validator by exact SHA-256 / path if historical `0.2.0` records must remain unyanked while enforcing strict mode on all new releases.
 4. **Update CI workflow (`.github/workflows/validate.yml`):**
    - Replace `--warn-missing-provenance` with `--strict` in the `policy-audit` job.
-   - Update `verify-records` from `benthica/yant` / `yant` to `benthica/isurus` / `isurus`.
-5. **Run full verification before flipping the default gate:**
+   5. **Run full verification before flipping the default gate:**
    - `python3 -m unittest discover -s tests -v`
    - `python3 scripts/verify_registry.py --registry . --strict`
    - `isurus registry verify --registry . --require-signature --check-sources`

@@ -17,8 +17,8 @@ packages/<name>/<version>.toml
 Examples:
 
 ```text
-packages/shoal/0.2.0.toml
-packages/sonar/0.2.0.toml
+packages/shoal/0.3.0.toml
+packages/sonar/0.3.0.toml
 ```
 
 ## Record schema
@@ -105,10 +105,10 @@ both the index record checksum and the lockfile checksum before acceptance.
 
 ## Packages
 
-- `shoal` `0.2.0` — deterministic linear/XOR/edge MLP models, training, and
+- `shoal` `0.3.0` — deterministic linear/XOR/edge MLP models, training, and
   ML-DSA-65 checkpoint signing helpers. The record pins `src/main.isr`, which
   imports the library modules (`shoal`, `edge_mlp`).
-- `sonar` `0.2.0` — PQC-sealed Swimmer dialect: pulse encoding/decoding, the
+- `sonar` `0.3.0` — PQC-sealed Swimmer dialect: pulse encoding/decoding, the
   acoustic ratchet, and X-Wing/ML-DSA-65 channels. The record pins
   `src/main.isr`, which imports `dialect`, `channel`, and `ratchet`.
 
